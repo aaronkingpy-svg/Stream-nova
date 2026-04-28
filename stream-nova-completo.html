@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stream Nova — Panel de Control</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<!-- ✅ SUPABASE SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  /* ============================================================
+     VARIABLES — Cambia colores aquí para personalizar la marca
+  ============================================================ */
+  :root {
+    --bg: #060810;
+    --surface: #0d1117;
+    --surface2: #131820;
+    --border: rgba(255,255,255,0.06);
+    --accent: #00e5ff;       /* Color principal — cámbialo a tu gusto */
+    --accent2: #7c3aed;      /* Color secundario */
+    --accent3: #f97316;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #eab308;
+    --text: #f1f5f9;
+    --muted: #64748b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ============================================================
+     PANTALLA DE LOGIN
+  ============================================================ */
+  #login-screen {
+    display: none; /* Se muestra por JS si no hay sesión */
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  #login-screen::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(0,229,255,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(124,58,237,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .login-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 44px 40px;
+    width: 400px;
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.5);
+    animation: fadeUp 0.4s ease;
+  }
+
+  .login-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem; font-weight: 800;
+    margin-bottom: 4px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .login-logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    box-shadow: 0 0 20px rgba(0,229,255,0.3);
+  }
+  .login-logo span { color: var(--accent); }
+  .login-sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 32px; }
+
+  /* Tabs login/registro */
+  .auth-tabs { display: flex; gap: 4px; background: var(--surface2); border-radius: 10px; padding: 4px; margin-bottom: 24px; }
+  .auth-tab {
+    flex: 1; text-align: center; padding: 8px;
+    border-radius: 7px; font-size: 0.85rem; font-weight: 500;
+    cursor: pointer; color: var(--muted); transition: all 0.2s;
+  }
+  .auth-tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 0.78rem; font-weight: 500; color: var(--muted); display: block; margin-bottom: 6px; }
+  .form-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-input:focus { border-color: rgba(0,229,255,0.4); }
+  .form-input::placeholder { color: var(--muted); }
+
+  .btn-auth {
+    width: 100%; padding: 12px;
+    background: linear-gradient(135deg, var(--accent), #0099bb);
+    color: #000; font-weight: 700;
+    border: none; border-radius: 10px;
+    font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+    cursor: pointer; margin-top: 6px;
+    transition: all 0.2s;
+    box-shadow: 0 4px 20px rgba(0,229,255,0.25);
+  }
+  .btn-auth:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(0,229,255,0.35); }
+  .btn-auth:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .auth-error {
+    background: rgba(239,68,68,0.1);
+    border: 1px solid rgba(239,68,68,0.25);
+    color: var(--red);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.8rem;
+    margin-bottom: 14px;
+    display: none;
+  }
+  .auth-success {
+    background: rgba(34,197,94,0.1);
+    border: 1px solid rgba(34,197,94,0.25);
+    color: var(--green);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.8rem;
+    margin-bottom: 14px;
+    display: none;
+  }
+
+  .auth-divider {
+    display: flex; align-items: center; gap: 12px;
+    margin: 20px 0; color: var(--muted); font-size: 0.75rem;
+  }
+  .auth-divider::before, .auth-divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  .btn-google {
+    width: 100%; padding: 11px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 0.875rem; font-weight: 500;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+    transition: all 0.2s;
+  }
+  .btn-google:hover { border-color: rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); }
+
+  .forgot-link {
+    text-align: right; font-size: 0.75rem; color: var(--accent);
+    cursor: pointer; margin-top: -8px; margin-bottom: 14px;
+  }
+
+  /* ============================================================
+     PANTALLA PRINCIPAL (DASHBOARD)
+  ============================================================ */
+  #app { display: none; }
+
+  /* Efectos de fondo */
+  #app::before {
+    content: '';
+    position: fixed; top: -200px; left: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(0,229,255,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+    animation: drift1 12s ease-in-out infinite alternate;
+  }
+  #app::after {
+    content: '';
+    position: fixed; bottom: -200px; right: -100px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(124,58,237,0.07) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+    animation: drift2 15s ease-in-out infinite alternate;
+  }
+  @keyframes drift1 { to { transform: translate(60px, 80px); } }
+  @keyframes drift2 { to { transform: translate(-60px, -50px); } }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: 60px 1fr;
+    min-height: 100vh;
+    position: relative; z-index: 1;
+  }
+
+  /* TOPBAR */
+  .topbar {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px;
+    background: rgba(6,8,16,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: 1.25rem; letter-spacing: -0.5px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; box-shadow: 0 0 20px rgba(0,229,255,0.3);
+    position: relative; overflow: hidden;
+  }
+  .logo-icon::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.15));
+  }
+  .logo span { color: var(--accent); }
+
+  .topbar-center {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 7px 14px; width: 260px;
+  }
+  .topbar-center input {
+    background: none; border: none; outline: none;
+    color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem; width: 100%;
+  }
+  .topbar-center input::placeholder { color: var(--muted); }
+
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 20px; padding: 5px 12px;
+    font-size: 0.75rem; font-weight: 600; color: var(--red); letter-spacing: 0.5px;
+  }
+  .live-dot {
+    width: 7px; height: 7px; background: var(--red); border-radius: 50%;
+    animation: pulse 1.5s ease-in-out infinite; box-shadow: 0 0 8px var(--red);
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .icon-btn {
+    width: 36px; height: 36px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--muted); transition: all 0.2s; position: relative;
+  }
+  .icon-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.15); }
+  .notif-dot {
+    position: absolute; top: 7px; right: 7px;
+    width: 6px; height: 6px; background: var(--accent); border-radius: 50%;
+  }
+
+  /* Avatar con menú dropdown */
+  .avatar-wrap { position: relative; }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.8rem;
+    cursor: pointer; border: 1px solid rgba(255,255,255,0.1);
+    user-select: none;
+  }
+  .avatar-menu {
+    position: absolute; top: calc(100% + 8px); right: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 8px;
+    min-width: 200px; box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    display: none; z-index: 200;
+    animation: fadeUp 0.15s ease;
+  }
+  .avatar-menu.open { display: block; }
+  .avatar-menu-email {
+    padding: 8px 10px 12px;
+    font-size: 0.75rem; color: var(--muted);
+    border-bottom: 1px solid var(--border); margin-bottom: 6px;
+  }
+  .avatar-menu-email strong { display: block; color: var(--text); font-size: 0.85rem; margin-bottom: 2px; }
+  .avatar-menu-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 10px; border-radius: 8px;
+    font-size: 0.85rem; color: var(--muted); cursor: pointer;
+    transition: all 0.15s;
+  }
+  .avatar-menu-item:hover { background: var(--surface2); color: var(--text); }
+  .avatar-menu-item.danger:hover { color: var(--red); background: rgba(239,68,68,0.08); }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface); border-right: 1px solid var(--border);
+    padding: 20px 12px; display: flex; flex-direction: column; gap: 4px;
+    overflow-y: auto;
+  }
+  .nav-section-label {
+    font-size: 0.65rem; font-weight: 600; letter-spacing: 1.5px;
+    color: var(--muted); text-transform: uppercase; padding: 12px 12px 6px;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 9px; cursor: pointer;
+    font-size: 0.875rem; font-weight: 400; color: var(--muted);
+    transition: all 0.18s; position: relative; text-decoration: none;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(0,229,255,0.08); color: var(--accent); font-weight: 500; }
+  .nav-item.active::before {
+    content: ''; position: absolute; left: 0; top: 20%; bottom: 20%;
+    width: 3px; border-radius: 0 3px 3px 0; background: var(--accent);
+  }
+  .nav-badge {
+    margin-left: auto; background: var(--accent2); color: #fff;
+    font-size: 0.65rem; font-weight: 700; padding: 2px 7px; border-radius: 20px;
+  }
+  .nav-badge.green { background: rgba(34,197,94,0.2); color: var(--green); }
+
+  /* MAIN */
+  .main { padding: 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; }
+
+  .page-header { display: flex; align-items: flex-start; justify-content: space-between; }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.5px; }
+  .page-title span { color: var(--accent); }
+  .page-sub { color: var(--muted); font-size: 0.85rem; margin-top: 3px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px; border-radius: 9px;
+    font-family: 'DM Sans', sans-serif; font-size: 0.875rem; font-weight: 500;
+    cursor: pointer; border: none; transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #0099bb); color: #000;
+    box-shadow: 0 4px 20px rgba(0,229,255,0.25);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(0,229,255,0.35); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: rgba(255,255,255,0.2); background: var(--surface2); }
+
+  /* STATS */
+  .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px; position: relative; overflow: hidden;
+    transition: all 0.25s; animation: fadeUp 0.5s ease both;
+  }
+  .stat-card:nth-child(1){animation-delay:0.05s}
+  .stat-card:nth-child(2){animation-delay:0.1s}
+  .stat-card:nth-child(3){animation-delay:0.15s}
+  .stat-card:nth-child(4){animation-delay:0.2s}
+  .stat-card:hover { border-color: rgba(255,255,255,0.12); transform: translateY(-2px); }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 2px; background: var(--accent-color, var(--accent)); opacity: 0.6;
+  }
+  .stat-card.orange { --accent-color: var(--accent3); }
+  .stat-card.purple { --accent-color: var(--accent2); }
+  .stat-card.green-c { --accent-color: var(--green); }
+  .stat-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .stat-label { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+  .stat-icon { width: 34px; height: 34px; border-radius: 9px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+  .stat-change {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;
+    font-size: 0.75rem; font-weight: 500; padding: 3px 8px; border-radius: 6px;
+  }
+  .stat-change.up { background: rgba(34,197,94,0.1); color: var(--green); }
+  .stat-change.down { background: rgba(239,68,68,0.1); color: var(--red); }
+
+  /* CONTENT GRID */
+  .content-grid { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .card-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; }
+  .card-action { font-size: 0.8rem; color: var(--accent); cursor: pointer; }
+
+  /* CHART */
+  .chart-area { height: 160px; position: relative; }
+  .chart-bars { display: flex; align-items: flex-end; gap: 8px; height: 100%; padding-top: 10px; }
+  .bar-group { flex: 1; display: flex; align-items: flex-end; gap: 3px; }
+  .bar { flex: 1; border-radius: 4px 4px 0 0; transition: opacity 0.2s; cursor: pointer; }
+  .bar:hover { opacity: 0.7; }
+  .bar.a { background: linear-gradient(to top, var(--accent2), rgba(124,58,237,0.4)); }
+  .bar.b { background: linear-gradient(to top, var(--accent), rgba(0,229,255,0.3)); }
+  .chart-labels { display: flex; justify-content: space-between; padding-top: 8px; font-size: 0.7rem; color: var(--muted); }
+  .chart-legend { display: flex; gap: 16px; margin-bottom: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  /* TABLE */
+  .streams-table { width: 100%; border-collapse: collapse; }
+  .streams-table th { text-align: left; padding: 8px 14px; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.8px; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  .streams-table td { padding: 12px 14px; font-size: 0.85rem; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  .streams-table tr:last-child td { border-bottom: none; }
+  .streams-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .stream-thumb { width: 52px; height: 32px; border-radius: 6px; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .stream-info { display: flex; align-items: center; gap: 10px; }
+  .stream-name { font-weight: 500; }
+  .stream-cat { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 600; }
+  .status-pill.live { background: rgba(239,68,68,0.12); color: var(--red); }
+  .status-pill.scheduled { background: rgba(234,179,8,0.12); color: var(--yellow); }
+  .status-pill.finished { background: rgba(100,116,139,0.12); color: var(--muted); }
+  .status-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .viewers-bar { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; }
+  .mini-bar { flex: 1; height: 4px; background: rgba(255,255,255,0.07); border-radius: 2px; overflow: hidden; max-width: 60px; }
+  .mini-fill { height: 100%; border-radius: 2px; background: var(--accent); }
+
+  /* RIGHT PANEL */
+  .right-stack { display: flex; flex-direction: column; gap: 16px; }
+  .active-stream-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px; border-radius: 10px;
+    background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+    cursor: pointer; transition: all 0.2s; margin-bottom: 10px;
+  }
+  .active-stream-item:last-child { margin-bottom: 0; }
+  .active-stream-item:hover { border-color: rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); }
+  .stream-avatar {
+    width: 42px; height: 42px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; background: var(--surface2); border: 1px solid var(--border);
+    flex-shrink: 0; position: relative;
+  }
+  .stream-avatar .live-ring {
+    position: absolute; inset: -2px; border-radius: 11px;
+    border: 2px solid var(--red); animation: ring-pulse 2s ease-in-out infinite;
+  }
+  @keyframes ring-pulse { 0%,100%{opacity:1}50%{opacity:0.3} }
+  .stream-meta { flex: 1; min-width: 0; }
+  .stream-meta-name { font-weight: 500; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stream-meta-viewers { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .stream-revenue { text-align: right; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.9rem; color: var(--green); }
+  .stream-revenue small { display: block; font-family: 'DM Sans', sans-serif; font-weight: 400; font-size: 0.65rem; color: var(--muted); margin-top: 1px; }
+
+  /* USAGE */
+  .usage-item { margin-bottom: 14px; }
+  .usage-item:last-child { margin-bottom: 0; }
+  .usage-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .usage-label { font-size: 0.8rem; color: var(--muted); }
+  .usage-value { font-size: 0.8rem; font-weight: 500; }
+  .usage-track { height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+  .usage-fill { height: 100%; border-radius: 3px; background: linear-gradient(to right, var(--accent2), var(--accent)); }
+  .usage-fill.warn { background: linear-gradient(to right, var(--yellow), var(--accent3)); }
+
+  /* ACTIVITY */
+  .activity-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .activity-item:last-child { border-bottom: none; }
+  .activity-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .activity-icon.blue{background:rgba(0,229,255,0.1)} .activity-icon.purple{background:rgba(124,58,237,0.1)}
+  .activity-icon.green{background:rgba(34,197,94,0.1)} .activity-icon.orange{background:rgba(249,115,22,0.1)}
+  .activity-desc { font-size: 0.82rem; line-height: 1.4; }
+  .activity-desc strong { font-weight: 600; }
+  .activity-time { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+  /* BOTTOM */
+  .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .revenue-big { font-family: 'Syne', sans-serif; font-size: 2.5rem; font-weight: 800; letter-spacing: -2px; color: var(--green); line-height: 1; }
+
+  .channel-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .channel-item:last-child { border-bottom: none; }
+  .channel-rank { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.75rem; color: var(--muted); width: 20px; text-align: center; flex-shrink: 0; }
+  .channel-rank.gold{color:#f59e0b} .channel-rank.silver{color:#94a3b8} .channel-rank.bronze{color:#b45309}
+  .channel-ava { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; background: var(--surface2); }
+  .channel-name-wrap { flex: 1; min-width: 0; }
+  .channel-name { font-size: 0.85rem; font-weight: 500; }
+  .channel-genre { font-size: 0.7rem; color: var(--muted); }
+  .channel-stat { text-align: right; font-size: 0.82rem; font-weight: 600; }
+  .channel-stat small { display: block; font-size: 0.68rem; color: var(--muted); font-weight: 400; }
+
+  /* UPGRADE BANNER */
+  .upgrade-banner {
+    background: linear-gradient(135deg, rgba(124,58,237,0.15), rgba(0,229,255,0.08));
+    border: 1px solid rgba(124,58,237,0.3); border-radius: 14px; padding: 18px 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .upgrade-text h4 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; }
+  .upgrade-text p { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; padding: 4px; background: var(--surface2); border-radius: 10px; }
+  .tab { padding: 6px 14px; border-radius: 7px; font-size: 0.8rem; font-weight: 500; cursor: pointer; color: var(--muted); transition: all 0.2s; }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+
+  /* MISC */
+  .grid-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px;
+    font-size: 0.85rem; box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    z-index: 9999; display: flex; align-items: center; gap: 10px;
+    animation: fadeUp 0.3s ease;
+    max-width: 320px;
+  }
+  .toast.success { border-color: rgba(34,197,94,0.3); }
+  .toast.error { border-color: rgba(239,68,68,0.3); }
+
+  /* LOADING SPINNER */
+  .spinner {
+    width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: #000; border-radius: 50%;
+    animation: spin 0.6s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 1200px) {
+    .stats-grid { grid-template-columns: repeat(2,1fr); }
+    .content-grid { grid-template-columns: 1fr; }
+    .bottom-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="grid-overlay"></div>
+
+<!-- ============================================================
+     LOGIN SCREEN
+============================================================ -->
+<div id="login-screen" style="display:flex">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="login-logo-icon">▶</div>
+      Stream<span>Nova</span>
+    </div>
+    <div class="login-sub">Accede a tu panel de streaming</div>
+
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">Iniciar sesión</div>
+      <div class="auth-tab" onclick="switchTab('register')">Crear cuenta</div>
+    </div>
+
+    <div id="auth-error" class="auth-error"></div>
+    <div id="auth-success" class="auth-success"></div>
+
+    <!-- LOGIN FORM -->
+    <div id="login-form">
+      <div class="form-group">
+        <label class="form-label">Correo electrónico</label>
+        <input id="login-email" class="form-input" type="email" placeholder="tu@email.com" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contraseña</label>
+        <input id="login-pass" class="form-input" type="password" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <div class="forgot-link" onclick="forgotPassword()">¿Olvidaste tu contraseña?</div>
+      <button class="btn-auth" id="login-btn" onclick="handleLogin()">Entrar al panel</button>
+
+      <div class="auth-divider">o continúa con</div>
+      <button class="btn-google" onclick="handleGoogle()">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        Google
+      </button>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div id="register-form" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Nombre completo</label>
+        <input id="reg-name" class="form-input" type="text" placeholder="Tu nombre">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Correo electrónico</label>
+        <input id="reg-email" class="form-input" type="email" placeholder="tu@email.com" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contraseña</label>
+        <input id="reg-pass" class="form-input" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+      </div>
+      <button class="btn-auth" id="reg-btn" onclick="handleRegister()">Crear mi cuenta gratis</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     APP (DASHBOARD)
+============================================================ -->
+<div id="app">
+  <div class="layout">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="logo">
+        <div class="logo-icon">▶</div>
+        Stream<span>Nova</span>
+      </div>
+
+      <div class="topbar-center">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" placeholder="Buscar streams, canales, usuarios…">
+      </div>
+
+      <div class="topbar-right">
+        <div class="live-badge"><div class="live-dot"></div> 3 EN VIVO</div>
+        <div class="icon-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <div class="notif-dot"></div>
+        </div>
+        <div class="avatar-wrap">
+          <div class="avatar" id="user-avatar" onclick="toggleMenu()">AD</div>
+          <div class="avatar-menu" id="avatar-menu">
+            <div class="avatar-menu-email">
+              <strong id="menu-name">Usuario</strong>
+              <span id="menu-email">cargando...</span>
+            </div>
+            <div class="avatar-menu-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Mi perfil
+            </div>
+            <div class="avatar-menu-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+              Configuración
+            </div>
+            <div class="avatar-menu-item danger" onclick="handleLogout()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              Cerrar sesión
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="nav-section-label">Principal</div>
+      <a class="nav-item active">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Dashboard
+      </a>
+      <a class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        Streams <span class="nav-badge green">3</span>
+      </a>
+      <a class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Canales
+      </a>
+      <a class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Analíticas
+      </a>
+      <a class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        Reproductor
+      </a>
+      <div class="nav-section-label">Monetización</div>
+      <a class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        Ingresos <span class="nav-badge">PRO</span>
+      </a>
+      <a class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        Suscripciones
+      </a>
+      <div class="nav-section-label">Sistema</div>
+      <a class="nav-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        Configuración
+      </a>
+      <a class="nav-item" onclick="handleLogout()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Cerrar sesión
+      </a>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Panel de <span>Control</span></div>
+          <div class="page-sub" id="page-date">Cargando…</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button class="btn btn-outline">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            Esta semana
+          </button>
+          <button class="btn btn-primary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Nuevo Stream
+          </button>
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-label">Espectadores Activos</div><div class="stat-icon">👁️</div></div>
+          <div class="stat-value">48,291</div>
+          <div class="stat-change up">▲ 12.4% vs ayer</div>
+        </div>
+        <div class="stat-card orange">
+          <div class="stat-header"><div class="stat-label">Ingresos del Mes</div><div class="stat-icon">💰</div></div>
+          <div class="stat-value">$9,840</div>
+          <div class="stat-change up">▲ 8.1% vs mes anterior</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-header"><div class="stat-label">Streams Totales</div><div class="stat-icon">📡</div></div>
+          <div class="stat-value">1,274</div>
+          <div class="stat-change up">▲ 5.7% esta semana</div>
+        </div>
+        <div class="stat-card green-c">
+          <div class="stat-header"><div class="stat-label">Nuevos Suscriptores</div><div class="stat-icon">⭐</div></div>
+          <div class="stat-value">3,190</div>
+          <div class="stat-change down">▼ 2.3% vs semana pasada</div>
+        </div>
+      </div>
+
+      <!-- CONTENT GRID -->
+      <div class="content-grid">
+        <div style="display:flex;flex-direction:column;gap:20px;">
+
+          <!-- CHART -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Audiencia e Ingresos</div>
+                <div style="font-size:0.75rem;color:var(--muted);margin-top:3px;">Últimos 7 días</div>
+              </div>
+              <div class="tabs">
+                <div class="tab active">7D</div>
+                <div class="tab">30D</div>
+                <div class="tab">3M</div>
+              </div>
+            </div>
+            <div class="chart-legend">
+              <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div> Espectadores</div>
+              <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Ingresos</div>
+            </div>
+            <div class="chart-area">
+              <div class="chart-bars">
+                <div class="bar-group"><div class="bar a" style="height:45%"></div><div class="bar b" style="height:38%"></div></div>
+                <div class="bar-group"><div class="bar a" style="height:62%"></div><div class="bar b" style="height:55%"></div></div>
+                <div class="bar-group"><div class="bar a" style="height:52%"></div><div class="bar b" style="height:48%"></div></div>
+                <div class="bar-group"><div class="bar a" style="height:75%"></div><div class="bar b" style="height:72%"></div></div>
+                <div class="bar-group"><div class="bar a" style="height:58%"></div><div class="bar b" style="height:60%"></div></div>
+                <div class="bar-group"><div class="bar a" style="height:88%"></div><div class="bar b" style="height:82%"></div></div>
+                <div class="bar-group"><div class="bar a" style="height:95%"></div><div class="bar b" style="height:90%"></div></div>
+              </div>
+            </div>
+            <div class="chart-labels">
+              <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Hoy</span>
+            </div>
+          </div>
+
+          <!-- TABLE -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Streams Recientes</div>
+              <div class="card-action">Ver todos →</div>
+            </div>
+            <table class="streams-table">
+              <thead>
+                <tr><th>Stream</th><th>Estado</th><th>Espectadores</th><th>Duración</th><th>Ingresos</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><div class="stream-info"><div class="stream-thumb">🎮</div><div><div class="stream-name">Gaming Night #48</div><div class="stream-cat">Gaming · Twitch</div></div></div></td>
+                  <td><span class="status-pill live"><span class="status-dot"></span> EN VIVO</span></td>
+                  <td><div class="viewers-bar">14,200<div class="mini-bar"><div class="mini-fill" style="width:75%"></div></div></div></td>
+                  <td style="color:var(--muted);font-size:0.8rem;">2h 14m</td>
+                  <td style="color:var(--green);font-weight:600;">$482</td>
+                </tr>
+                <tr>
+                  <td><div class="stream-info"><div class="stream-thumb">🎵</div><div><div class="stream-name">Sesión Electrónica</div><div class="stream-cat">Música · YouTube</div></div></div></td>
+                  <td><span class="status-pill live"><span class="status-dot"></span> EN VIVO</span></td>
+                  <td><div class="viewers-bar">8,940<div class="mini-bar"><div class="mini-fill" style="width:48%"></div></div></div></td>
+                  <td style="color:var(--muted);font-size:0.8rem;">1h 05m</td>
+                  <td style="color:var(--green);font-weight:600;">$218</td>
+                </tr>
+                <tr>
+                  <td><div class="stream-info"><div class="stream-thumb">📱</div><div><div class="stream-name">Tech Review Semanal</div><div class="stream-cat">Tecnología · Multi</div></div></div></td>
+                  <td><span class="status-pill scheduled"><span class="status-dot"></span> Programado</span></td>
+                  <td><div class="viewers-bar">—<div class="mini-bar"><div class="mini-fill" style="width:0%"></div></div></div></td>
+                  <td style="color:var(--muted);font-size:0.8rem;">20:00h</td>
+                  <td style="color:var(--muted);">—</td>
+                </tr>
+                <tr>
+                  <td><div class="stream-info"><div class="stream-thumb">🍳</div><div><div class="stream-name">Cocina en Vivo</div><div class="stream-cat">Estilo de Vida · IG</div></div></div></td>
+                  <td><span class="status-pill finished"><span class="status-dot"></span> Finalizado</span></td>
+                  <td><div class="viewers-bar">3,210<div class="mini-bar"><div class="mini-fill" style="width:18%"></div></div></div></td>
+                  <td style="color:var(--muted);font-size:0.8rem;">58m</td>
+                  <td style="color:var(--green);font-weight:600;">$94</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div class="right-stack">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">En Vivo Ahora</div>
+              <div class="live-badge" style="font-size:0.68rem;padding:3px 8px;"><div class="live-dot"></div> 3</div>
+            </div>
+            <div class="active-stream-item"><div class="stream-avatar">🎮<div class="live-ring"></div></div><div class="stream-meta"><div class="stream-meta-name">Gaming Night #48</div><div class="stream-meta-viewers">14,200 espectadores</div></div><div class="stream-revenue">$482<small>hoy</small></div></div>
+            <div class="active-stream-item"><div class="stream-avatar">🎵<div class="live-ring"></div></div><div class="stream-meta"><div class="stream-meta-name">Sesión Electrónica</div><div class="stream-meta-viewers">8,940 espectadores</div></div><div class="stream-revenue">$218<small>hoy</small></div></div>
+            <div class="active-stream-item"><div class="stream-avatar">💬<div class="live-ring"></div></div><div class="stream-meta"><div class="stream-meta-name">Q&A Comunidad</div><div class="stream-meta-viewers">2,400 espectadores</div></div><div class="stream-revenue">$62<small>hoy</small></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Uso del Plan</div>
+              <span style="font-size:0.72rem;background:rgba(124,58,237,0.15);color:var(--accent2);padding:3px 10px;border-radius:20px;font-weight:600;">PRO</span>
+            </div>
+            <div class="usage-item"><div class="usage-header"><span class="usage-label">Ancho de banda</span><span class="usage-value">7.2 / 10 TB</span></div><div class="usage-track"><div class="usage-fill warn" style="width:72%"></div></div></div>
+            <div class="usage-item"><div class="usage-header"><span class="usage-label">Almacenamiento VOD</span><span class="usage-value">312 / 500 GB</span></div><div class="usage-track"><div class="usage-fill" style="width:62%"></div></div></div>
+            <div class="usage-item"><div class="usage-header"><span class="usage-label">Streams simultáneos</span><span class="usage-value">3 / 5</span></div><div class="usage-track"><div class="usage-fill" style="width:60%"></div></div></div>
+            <div style="margin-top:14px;"><button class="btn btn-primary" style="width:100%;justify-content:center;">Mejorar a Enterprise</button></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">Actividad Reciente</div><div class="card-action">Ver todo</div></div>
+            <div class="activity-item"><div class="activity-icon blue">💳</div><div><div class="activity-desc"><strong>@alexgamer</strong> donó $50</div><div class="activity-time">hace 4 min</div></div></div>
+            <div class="activity-item"><div class="activity-icon green">⭐</div><div><div class="activity-desc"><strong>@musiclover22</strong> se suscribió a Premium</div><div class="activity-time">hace 12 min</div></div></div>
+            <div class="activity-item"><div class="activity-icon purple">📡</div><div><div class="activity-desc">Gaming Night alcanzó <strong>14K</strong> viewers</div><div class="activity-time">hace 28 min</div></div></div>
+            <div class="activity-item"><div class="activity-icon orange">⚠️</div><div><div class="activity-desc">Ancho de banda al 72% — considera escalar</div><div class="activity-time">hace 1 hora</div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM GRID -->
+      <div class="bottom-grid">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Top Canales del Mes</div><div class="card-action">Gestionar</div></div>
+          <div class="channel-item"><div class="channel-rank gold">#1</div><div class="channel-ava">🎮</div><div class="channel-name-wrap"><div class="channel-name">GameZone Ultra</div><div class="channel-genre">Gaming</div></div><div class="channel-stat">48.2K<small>espectadores</small></div></div>
+          <div class="channel-item"><div class="channel-rank silver">#2</div><div class="channel-ava">🎵</div><div class="channel-name-wrap"><div class="channel-name">BeatStream Studio</div><div class="channel-genre">Música</div></div><div class="channel-stat">32.1K<small>espectadores</small></div></div>
+          <div class="channel-item"><div class="channel-rank bronze">#3</div><div class="channel-ava">💡</div><div class="channel-name-wrap"><div class="channel-name">TechNova Live</div><div class="channel-genre">Tecnología</div></div><div class="channel-stat">21.4K<small>espectadores</small></div></div>
+          <div class="channel-item"><div class="channel-rank">#4</div><div class="channel-ava">🏋️</div><div class="channel-name-wrap"><div class="channel-name">FitLife Channel</div><div class="channel-genre">Salud</div></div><div class="channel-stat">17.8K<small>espectadores</small></div></div>
+          <div class="channel-item"><div class="channel-rank">#5</div><div class="channel-ava">🍳</div><div class="channel-name-wrap"><div class="channel-name">CookLive HD</div><div class="channel-genre">Estilo de vida</div></div><div class="channel-stat">9.3K<small>espectadores</small></div></div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:20px;">
+          <div class="card-header" style="margin-bottom:0"><div class="card-title">Resumen de Ingresos</div><div class="card-action">Exportar</div></div>
+          <div>
+            <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px;">Total este mes</div>
+            <div class="revenue-big">$9,840</div>
+            <div style="margin-top:8px;display:flex;gap:8px;"><div class="stat-change up" style="font-size:0.72rem;">▲ 8.1%</div><span style="font-size:0.72rem;color:var(--muted);align-self:center;">vs mes anterior</span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:10px;padding:14px;"><div style="font-size:0.72rem;color:var(--muted);margin-bottom:6px;">Suscripciones</div><div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.3rem;">$5,200</div><div style="font-size:0.68rem;color:var(--green);margin-top:4px;">▲ 12%</div></div>
+            <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:10px;padding:14px;"><div style="font-size:0.72rem;color:var(--muted);margin-bottom:6px;">Donaciones</div><div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.3rem;">$2,840</div><div style="font-size:0.68rem;color:var(--green);margin-top:4px;">▲ 5%</div></div>
+            <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:10px;padding:14px;"><div style="font-size:0.72rem;color:var(--muted);margin-bottom:6px;">Publicidad</div><div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.3rem;">$1,400</div><div style="font-size:0.68rem;color:var(--red);margin-top:4px;">▼ 3%</div></div>
+            <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:10px;padding:14px;"><div style="font-size:0.72rem;color:var(--muted);margin-bottom:6px;">PPV / Eventos</div><div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.3rem;">$400</div><div style="font-size:0.68rem;color:var(--green);margin-top:4px;">▲ 22%</div></div>
+          </div>
+          <div class="upgrade-banner">
+            <div class="upgrade-text"><h4>🚀 Desbloquea Analytics Avanzado</h4><p>Predicciones IA, cohortes de retención y más con Enterprise</p></div>
+            <button class="btn btn-primary" style="white-space:nowrap;font-size:0.8rem;">Ver planes</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ============================================================
+     JAVASCRIPT — SUPABASE AUTH + LÓGICA DEL PANEL
+============================================================ -->
+<script>
+// ============================================================
+// 🔧 CONFIGURACIÓN — Reemplaza estos valores con los tuyos
+//    Ve a supabase.com → Tu proyecto → Settings → API
+// ============================================================
+const SUPABASE_URL  = 'https://TU_PROJECT_ID.supabase.co';   // ← Cambia esto
+const SUPABASE_ANON = 'TU_ANON_PUBLIC_KEY_AQUI';             // ← Cambia esto
+
+// Inicializar Supabase
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ============================================================
+// UTILIDADES
+// ============================================================
+function showToast(msg, type = 'success') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${type === 'success' ? '✅' : '❌'}</span> ${msg}`;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+function showError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = msg; el.style.display = 'block';
+  document.getElementById('auth-success').style.display = 'none';
+}
+
+function showSuccess(msg) {
+  const el = document.getElementById('auth-success');
+  el.textContent = msg; el.style.display = 'block';
+  document.getElementById('auth-error').style.display = 'none';
+}
+
+function clearMessages() {
+  document.getElementById('auth-error').style.display = 'none';
+  document.getElementById('auth-success').style.display = 'none';
+}
+
+function setLoading(btnId, loading) {
+  const btn = document.getElementById(btnId);
+  if (loading) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Cargando…';
+  } else {
+    btn.disabled = false;
+  }
+}
+
+// ============================================================
+// TABS LOGIN / REGISTRO
+// ============================================================
+function switchTab(tab) {
+  clearMessages();
+  document.querySelectorAll('.auth-tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'));
+  });
+  document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+}
+
+// ============================================================
+// MOSTRAR / OCULTAR PANTALLAS
+// ============================================================
+function showApp(user) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+
+  // Actualizar avatar e info de usuario
+  const initials = (user.user_metadata?.full_name || user.email || 'U')
+    .split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  document.getElementById('user-avatar').textContent = initials;
+  document.getElementById('menu-name').textContent = user.user_metadata?.full_name || 'Mi cuenta';
+  document.getElementById('menu-email').textContent = user.email;
+
+  // Fecha actual
+  const fecha = new Date().toLocaleDateString('es-ES', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+  document.getElementById('page-date').textContent =
+    fecha.charAt(0).toUpperCase() + fecha.slice(1) + ' · Resumen general';
+}
+
+function showLogin() {
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+}
+
+// ============================================================
+// AUTH: LOGIN
+// ============================================================
+async function handleLogin() {
+  clearMessages();
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+
+  if (!email || !pass) { showError('Por favor completa todos los campos.'); return; }
+
+  setLoading('login-btn', true);
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+    if (error) throw error;
+    showApp(data.user);
+    showToast('¡Bienvenido de vuelta!');
+  } catch (err) {
+    const msgs = {
+      'Invalid login credentials': 'Email o contraseña incorrectos.',
+      'Email not confirmed': 'Confirma tu email antes de entrar.',
+    };
+    showError(msgs[err.message] || err.message);
+    document.getElementById('login-btn').disabled = false;
+    document.getElementById('login-btn').textContent = 'Entrar al panel';
+  }
+}
+
+// ============================================================
+// AUTH: REGISTRO
+// ============================================================
+async function handleRegister() {
+  clearMessages();
+  const name  = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass  = document.getElementById('reg-pass').value;
+
+  if (!name || !email || !pass) { showError('Por favor completa todos los campos.'); return; }
+  if (pass.length < 6) { showError('La contraseña debe tener al menos 6 caracteres.'); return; }
+
+  setLoading('reg-btn', true);
+  try {
+    const { error } = await sb.auth.signUp({
+      email, password: pass,
+      options: { data: { full_name: name } }
+    });
+    if (error) throw error;
+    showSuccess('✅ Cuenta creada. Revisa tu email para confirmarla y luego inicia sesión.');
+    document.getElementById('reg-btn').disabled = false;
+    document.getElementById('reg-btn').textContent = 'Crear mi cuenta gratis';
+  } catch (err) {
+    const msgs = { 'User already registered': 'Este email ya está registrado.' };
+    showError(msgs[err.message] || err.message);
+    document.getElementById('reg-btn').disabled = false;
+    document.getElementById('reg-btn').textContent = 'Crear mi cuenta gratis';
+  }
+}
+
+// ============================================================
+// AUTH: GOOGLE
+// ============================================================
+async function handleGoogle() {
+  try {
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.href }
+    });
+    if (error) throw error;
+  } catch (err) {
+    showError('Error con Google: ' + err.message);
+  }
+}
+
+// ============================================================
+// AUTH: RECUPERAR CONTRASEÑA
+// ============================================================
+async function forgotPassword() {
+  const email = document.getElementById('login-email').value.trim();
+  if (!email) { showError('Escribe tu email arriba para recuperar la contraseña.'); return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.href
+  });
+  if (error) showError(error.message);
+  else showSuccess('Te enviamos un email para restablecer tu contraseña.');
+}
+
+// ============================================================
+// AUTH: CERRAR SESIÓN
+// ============================================================
+async function handleLogout() {
+  await sb.auth.signOut();
+  showLogin();
+  showToast('Sesión cerrada correctamente.');
+}
+
+// ============================================================
+// DROPDOWN AVATAR
+// ============================================================
+function toggleMenu() {
+  document.getElementById('avatar-menu').classList.toggle('open');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.avatar-wrap')) {
+    document.getElementById('avatar-menu')?.classList.remove('open');
+  }
+});
+
+// ============================================================
+// ENTER KEY en formularios
+// ============================================================
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const loginForm = document.getElementById('login-form');
+    const regForm   = document.getElementById('register-form');
+    if (loginForm.style.display !== 'none') handleLogin();
+    else if (regForm.style.display !== 'none') handleRegister();
+  }
+});
+
+// ============================================================
+// INTERACCIONES DEL DASHBOARD
+// ============================================================
+document.addEventListener('click', e => {
+  if (e.target.closest('.nav-item')) {
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    e.target.closest('.nav-item').classList.add('active');
+  }
+  if (e.target.closest('.tab')) {
+    e.target.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    e.target.closest('.tab').classList.add('active');
+  }
+});
+document.querySelectorAll('.bar').forEach(bar => {
+  bar.addEventListener('mouseenter', () => bar.style.filter = 'brightness(1.3)');
+  bar.addEventListener('mouseleave', () => bar.style.filter = '');
+});
+
+// ============================================================
+// INICIO — verificar sesión activa
+// ============================================================
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    showApp(session.user);
+  } else {
+    showLogin();
+  }
+
+  // Escuchar cambios de sesión (ej: callback de Google OAuth)
+  sb.auth.onAuthStateChange((_event, session) => {
+    if (session) showApp(session.user);
+    else showLogin();
+  });
+})();
+</script>
+</body>
+</html>
